@@ -1,0 +1,1604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JSON Data Viewer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            backdrop-filter: blur(10px);
+        }
+
+        .header {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            text-align: center;
+            padding: 30px 20px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            color: #666;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 40px;
+            height: 40px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #4facfe;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+            color: white;
+            padding: 20px;
+            margin: 20px 30px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .config-info {
+            background: linear-gradient(135deg, #f0f7ff 0%, #e6f3ff 100%);
+            border-left: 4px solid #4facfe;
+            padding: 20px;
+            margin: 20px 30px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+            color: #555;
+        }
+
+        .buttons-container {
+            padding: 30px;
+            border-bottom: 1px solid #eee;
+            display: none;
+        }
+
+        .buttons-container.show {
+            display: block;
+        }
+
+        .buttons-container h2 {
+            color: #333;
+            margin-bottom: 20px;
+            text-align: center;
+            font-size: 1.8em;
+        }
+
+        .button-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .data-button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 20px;
+            border-radius: 15px;
+            font-size: 1.1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .data-button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: left 0.5s;
+        }
+
+        .data-button:hover::before {
+            left: 100%;
+        }
+
+        .data-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .data-button.active {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+
+        .record-count {
+            display: block;
+            font-size: 0.9em;
+            opacity: 0.8;
+            margin-top: 5px;
+        }
+
+        .data-display {
+            padding: 30px;
+            display: none;
+        }
+
+        .data-display.show {
+            display: block;
+        }
+
+        .data-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .data-title {
+            color: #333;
+            font-size: 1.5em;
+            font-weight: 600;
+        }
+
+        .data-actions {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .filter-section {
+            background: linear-gradient(135deg, #f8f9ff 0%, #e6f3ff 100%);
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 12px;
+            border: 1px solid #e0e8ff;
+            display: none;
+        }
+
+        .filter-section.show {
+            display: block;
+        }
+
+        .filter-controls {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .filter-group label {
+            font-size: 0.9em;
+            font-weight: 600;
+            color: #555;
+        }
+
+        .filter-input {
+            padding: 8px 12px;
+            border: 2px solid #e0e8ff;
+            border-radius: 8px;
+            font-size: 0.9em;
+            transition: all 0.3s ease;
+            background: white;
+        }
+
+        .filter-input:focus {
+            outline: none;
+            border-color: #4facfe;
+            box-shadow: 0 0 0 3px rgba(79, 172, 254, 0.1);
+        }
+
+        .clear-filters-btn {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.9em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            align-self: flex-end;
+        }
+
+        .clear-filters-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(255, 107, 107, 0.3);
+        }
+
+        .sortable-header {
+            cursor: pointer;
+            user-select: none;
+            position: relative;
+            padding-right: 25px !important;
+            transition: background-color 0.2s ease;
+        }
+
+        .sortable-header:hover {
+            background: linear-gradient(135deg, #e6f3ff 0%, #d0e8ff 100%);
+        }
+
+        .sort-indicator {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 0.8em;
+            opacity: 0.6;
+        }
+
+        .sort-indicator.active {
+            opacity: 1;
+            color: #4facfe;
+        }
+
+        .table-stats {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        .data-count {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: 600;
+        }
+
+        .save-image-btn {
+            background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 25px;
+            font-size: 0.9em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 15px rgba(39, 174, 96, 0.3);
+        }
+
+        .save-image-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(39, 174, 96, 0.4);
+        }
+
+        .save-image-btn:active {
+            transform: translateY(0px);
+        }
+
+        .save-image-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .table-container {
+            overflow-x: auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            max-height: 500px;
+            overflow-y: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+            font-size: 0.85em;
+        }
+
+        th, td {
+            padding: 10px 12px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+
+        th {
+            background: linear-gradient(135deg, #f8f9ff 0%, #e6f3ff 100%);
+            color: #333;
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            font-size: 0.8em;
+        }
+
+        tr:hover {
+            background-color: rgba(79, 172, 254, 0.05);
+        }
+
+        tr:nth-child(even) {
+            background-color: rgba(248, 251, 255, 0.5);
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 50px;
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .file-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: linear-gradient(135deg, #e8f5e8 0%, #d4f4dd 100%);
+            padding: 15px 30px;
+            margin: 20px 30px;
+            border-radius: 10px;
+            border-left: 4px solid #27ae60;
+        }
+
+        .refresh-btn {
+            background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .refresh-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(39, 174, 96, 0.3);
+        }
+
+        /* Improved export container for full table capture */
+        .export-container {
+            position: fixed;
+            top: -20000px;
+            left: -20000px;
+            background: white;
+            padding: 30px;
+            z-index: -1;
+            visibility: hidden;
+            border-radius: 0;
+            box-shadow: none;
+            font-family: Arial, sans-serif;
+            max-width: none;
+            width: auto;
+            height: auto;
+            overflow: visible;
+        }
+
+        .export-container.capturing {
+            position: fixed;
+            top: 50px;
+            left: 50px;
+            z-index: 10000;
+            visibility: visible;
+            background: white;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            max-height: none;
+            max-width: none;
+            overflow: visible;
+        }
+
+        .export-container table {
+            width: auto;
+            min-width: auto;
+            font-size: 10px;
+            background: white;
+            border-collapse: collapse;
+            margin: 0;
+        }
+
+        .export-container th,
+        .export-container td {
+            padding: 4px 6px;
+            border: 1px solid #ccc;
+            white-space: nowrap;
+            background: white;
+            font-size: 10px;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        .export-container th {
+            background: #f0f0f0;
+            font-weight: bold;
+            font-size: 10px;
+        }
+
+        .export-container tr:nth-child(even) td {
+            background: #f9f9f9;
+        }
+
+        .export-header {
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #4facfe;
+        }
+
+        .export-stats {
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 11px;
+            color: #666;
+            line-height: 1.4;
+        }
+
+        /* Watermark for export */
+        .export-watermark {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-45deg);
+            font-size: 48px;
+            font-weight: bold;
+            color: rgba(0, 0, 0, 0.03);
+            pointer-events: none;
+            z-index: 1;
+            white-space: nowrap;
+            font-family: Arial, sans-serif;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                margin: 10px;
+                border-radius: 15px;
+            }
+
+            .header h1 {
+                font-size: 2em;
+            }
+
+            .button-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .data-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 15px;
+            }
+
+            .data-actions {
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            .file-info {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+            }
+
+            th, td {
+                padding: 8px 6px;
+                font-size: 0.8em;
+            }
+
+            .table-container {
+                max-height: 400px;
+            }
+        }
+
+        /* Loading overlay for export */
+        .export-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            font-size: 1.2em;
+        }
+
+        .export-overlay.show {
+            display: flex;
+        }
+
+        .export-progress {
+            text-align: center;
+        }
+
+        .export-progress .spinner {
+            margin-bottom: 20px;
+        }
+    </style>
+    <!-- Include html2canvas library for image export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+</head>
+<body>
+    <div class="export-overlay" id="exportOverlay">
+        <div class="export-progress">
+            <div class="loading-spinner spinner"></div>
+            <div>Generating image export...</div>
+            <div style="font-size: 0.9em; margin-top: 10px; opacity: 0.8;">Please wait, this may take a moment for large tables</div>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="header">
+            <h1>📊 Data Dashboard</h1>
+            <p>Loading data from external JSON file</p>
+        </div>
+
+        <div class="config-info">
+            <strong>📁 Data Source:</strong> data.json<br>
+            <strong>🔧 Setup:</strong> Upload both this HTML file and your "data.json" file to the same directory on your web server.
+        </div>
+
+        <div class="loading" id="loadingSection">
+            <div class="loading-spinner"></div>
+            <p>Loading data...</p>
+        </div>
+
+        <div id="errorSection" style="display: none;">
+        </div>
+
+        <div class="file-info" id="fileInfo" style="display: none;">
+            <div>
+                <strong>✅ Data loaded successfully</strong>
+                <div style="font-size: 0.9em; color: #666; margin-top: 5px;">
+                    Last updated: <span id="lastUpdated"></span>
+                </div>
+            </div>
+            <button class="refresh-btn" onclick="loadData()">🔄 Refresh Data</button>
+        </div>
+
+        <div class="buttons-container" id="buttonsContainer">
+            <h2>📋 Available Data Tables</h2>
+            <div class="button-grid" id="buttonGrid">
+            </div>
+        </div>
+
+        <div class="data-display" id="dataDisplay">
+            <div class="data-header">
+                <h3 class="data-title" id="dataTitle">Select a data table</h3>
+                <div class="data-actions">
+                    <span class="data-count" id="dataCount">0 records</span>
+                    <div style="display: flex; gap: 10px;">
+                        <button class="save-image-btn" id="saveImageBtn" onclick="saveTableAsImage()" style="display: none;">
+                            📷 Save as Image
+                        </button>
+                        <button class="save-image-btn" id="saveCSVBtn" onclick="downloadTableAsCSV()" style="display: none; background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);">
+                            📊 Export CSV
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="filter-section" id="filterSection">
+                <div class="filter-controls">
+                    <div class="filter-group">
+                        <label for="searchInput">🔍 Search</label>
+                        <input type="text" id="searchInput" class="filter-input" placeholder="Search in all columns..." oninput="applyFilters()">
+                    </div>
+                    <div class="filter-group">
+                        <label for="columnFilter">📋 Filter by Column</label>
+                        <select id="columnFilter" class="filter-input" onchange="applyFilters()">
+                            <option value="">All Columns</option>
+                        </select>
+                    </div>
+                    <button class="clear-filters-btn" onclick="clearFilters()">🗑️ Clear</button>
+                </div>
+            </div>
+            
+            <div class="table-stats" id="tableStats" style="display: none;">
+                <span id="filteredCount">0 records shown</span>
+                <span id="sortInfo">Click column headers to sort</span>
+            </div>
+            
+            <div class="table-container" id="tableContainer">
+                <div class="no-data" id="noData">
+                    Click on a data table button above to view its contents
+                </div>
+                <table id="dataTable" style="display: none;">
+                    <thead id="tableHead"></thead>
+                    <tbody id="tableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden container for export -->
+    <div id="exportContainer" class="export-container">
+        <div class="export-watermark">@CineNationBO</div>
+        <div id="exportHeader" class="export-header"></div>
+        <div id="exportStats" class="export-stats"></div>
+        <table id="exportTable"></table>
+    </div>
+
+    <script>
+        let jsonData = {};
+        let currentDataKey = null;
+        let originalData = [];
+        let filteredData = [];
+        let currentSort = { column: null, direction: 'asc' };
+
+        // Configuration - Change this to your JSON file name
+        const DATA_FILE = 'data.json';
+
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', function() {
+            loadData();
+        });
+
+        async function loadData() {
+            const loadingSection = document.getElementById('loadingSection');
+            const errorSection = document.getElementById('errorSection');
+            const buttonsContainer = document.getElementById('buttonsContainer');
+            const dataDisplay = document.getElementById('dataDisplay');
+            const fileInfo = document.getElementById('fileInfo');
+
+            // Show loading, hide others
+            loadingSection.style.display = 'block';
+            errorSection.style.display = 'none';
+            buttonsContainer.classList.remove('show');
+            dataDisplay.classList.remove('show');
+            fileInfo.style.display = 'none';
+
+            try {
+                const response = await fetch(DATA_FILE);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                // Get the raw text first
+                const rawText = await response.text();
+                
+                // Replace NaN values with null before parsing
+                const cleanedText = rawText.replace(/:\s*NaN/g, ': null');
+                
+                // Parse the cleaned JSON
+                jsonData = JSON.parse(cleanedText);
+                
+                // Validate that we have data
+                if (!jsonData || typeof jsonData !== 'object') {
+                    throw new Error('Invalid JSON data structure');
+                }
+
+                // Check if we have any array data
+                const hasArrayData = Object.values(jsonData).some(value => Array.isArray(value));
+                if (!hasArrayData) {
+                    throw new Error('No array data found in JSON file');
+                }
+
+                // Success - show the interface
+                loadingSection.style.display = 'none';
+                fileInfo.style.display = 'flex';
+                buttonsContainer.classList.add('show');
+                dataDisplay.classList.add('show');
+
+                // Update last updated time
+                document.getElementById('lastUpdated').textContent = new Date().toLocaleString();
+
+                // Create buttons
+                createButtons();
+                
+                // Reset data display
+                resetDataDisplay();
+
+            } catch (error) {
+                console.error('Error loading data:', error);
+                showError(error);
+            }
+        }
+
+        function showError(error) {
+            const loadingSection = document.getElementById('loadingSection');
+            const errorSection = document.getElementById('errorSection');
+
+            loadingSection.style.display = 'none';
+
+            let errorMessage = '';
+            if (error.message.includes('HTTP 404')) {
+                errorMessage = `
+                    <div class="error">
+                        <h3>📁 File Not Found</h3>
+                        <p><strong>${DATA_FILE}</strong> was not found on the server.</p>
+                        <p><strong>Solution:</strong> Make sure you upload your JSON file as "${DATA_FILE}" in the same directory as this HTML file.</p>
+                    </div>
+                `;
+            } else if (error.message.includes('Failed to fetch')) {
+                errorMessage = `
+                    <div class="error">
+                        <h3>🌐 Network Error</h3>
+                        <p>Cannot load the data file. This might be due to:</p>
+                        <ul style="text-align: left; margin: 10px 0;">
+                            <li>CORS policy restrictions (try using a proper web server)</li>
+                            <li>File not uploaded to the server</li>
+                            <li>Server connectivity issues</li>
+                        </ul>
+                        <button class="refresh-btn" onclick="loadData()" style="margin-top: 15px;">🔄 Try Again</button>
+                    </div>
+                `;
+            } else if (error.name === 'SyntaxError') {
+                errorMessage = `
+                    <div class="error">
+                        <h3>📄 Invalid JSON Format</h3>
+                        <p>The ${DATA_FILE} file contains invalid JSON syntax.</p>
+                        <p><strong>Solution:</strong> Check your JSON file for syntax errors (missing commas, brackets, quotes, etc.)</p>
+                        <button class="refresh-btn" onclick="loadData()" style="margin-top: 15px;">🔄 Try Again</button>
+                    </div>
+                `;
+            } else {
+                errorMessage = `
+                    <div class="error">
+                        <h3>❌ Error Loading Data</h3>
+                        <p>${error.message}</p>
+                        <button class="refresh-btn" onclick="loadData()" style="margin-top: 15px;">🔄 Try Again</button>
+                    </div>
+                `;
+            }
+
+            errorSection.innerHTML = errorMessage;
+            errorSection.style.display = 'block';
+        }
+
+        function createButtons() {
+            const buttonGrid = document.getElementById('buttonGrid');
+            buttonGrid.innerHTML = '';
+            
+            Object.keys(jsonData).forEach(key => {
+                if (Array.isArray(jsonData[key])) {
+                    const button = document.createElement('button');
+                    button.className = 'data-button';
+                    
+                    const title = document.createElement('div');
+                    title.textContent = key.replace(/_/g, ' ').toUpperCase();
+                    
+                    const count = document.createElement('span');
+                    count.className = 'record-count';
+                    count.textContent = `${jsonData[key].length} records`;
+                    
+                    button.appendChild(title);
+                    button.appendChild(count);
+                    button.addEventListener('click', () => showData(key));
+                    buttonGrid.appendChild(button);
+                }
+            });
+        }
+
+        function resetDataDisplay() {
+            document.getElementById('filterSection').classList.remove('show');
+            document.getElementById('saveImageBtn').style.display = 'none';
+            document.getElementById('saveCSVBtn').style.display = 'none';
+            document.getElementById('tableStats').style.display = 'none';
+            document.getElementById('noData').style.display = 'block';
+            document.getElementById('dataTable').style.display = 'none';
+        }
+
+        function showData(key) {
+            // Update active button
+            document.querySelectorAll('.data-button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.closest('.data-button').classList.add('active');
+
+            currentDataKey = key;
+            const data = jsonData[key];
+            
+            if (!Array.isArray(data) || data.length === 0) {
+                showNoData(key);
+                return;
+            }
+
+            // Store original data and reset filters
+            originalData = [...data];
+            filteredData = [...data];
+            currentSort = { column: null, direction: 'asc' };
+
+            // Update title and count
+            document.getElementById('dataTitle').textContent = key.replace(/_/g, ' ').toUpperCase();
+            document.getElementById('dataCount').textContent = `${data.length} records`;
+
+            // Show filter section and export buttons
+            document.getElementById('filterSection').classList.add('show');
+            document.getElementById('saveImageBtn').style.display = 'flex';
+            document.getElementById('saveCSVBtn').style.display = 'flex';
+            document.getElementById('tableStats').style.display = 'flex';
+
+            // Setup column filter options
+            setupColumnFilter(data);
+
+            // Show table
+            document.getElementById('noData').style.display = 'none';
+            document.getElementById('dataTable').style.display = 'table';
+
+            // Create table
+            createTable(filteredData);
+            updateTableStats();
+        }
+
+        function showNoData(key) {
+            document.getElementById('dataTitle').textContent = key.replace(/_/g, ' ').toUpperCase();
+            document.getElementById('dataCount').textContent = '0 records';
+            document.getElementById('filterSection').classList.remove('show');
+            document.getElementById('saveImageBtn').style.display = 'none';
+            document.getElementById('saveCSVBtn').style.display = 'none';
+            document.getElementById('tableStats').style.display = 'none';
+            
+            const noData = document.getElementById('noData');
+            noData.style.display = 'block';
+            noData.textContent = 'No data available for this table';
+            
+            document.getElementById('dataTable').style.display = 'none';
+        }
+
+        function createTable(data) {
+            const tableHead = document.getElementById('tableHead');
+            const tableBody = document.getElementById('tableBody');
+            
+            // Clear previous content
+            tableHead.innerHTML = '';
+            tableBody.innerHTML = '';
+
+            if (data.length === 0) {
+                showEmptyTable();
+                return;
+            }
+
+            // Get all unique keys from all objects
+            const allKeys = new Set();
+            data.forEach(item => {
+                if (typeof item === 'object' && item !== null) {
+                    Object.keys(item).forEach(key => allKeys.add(key));
+                }
+            });
+
+            const keys = Array.from(allKeys);
+
+            // Create header with sorting functionality
+            const headerRow = document.createElement('tr');
+            keys.forEach(key => {
+                const th = document.createElement('th');
+                th.textContent = key.replace(/_/g, ' ').toUpperCase();
+                th.className = 'sortable-header';
+                th.setAttribute('data-column', key);
+                th.onclick = () => sortTable(key);
+                
+                // Add sort indicator
+                const indicator = document.createElement('span');
+                indicator.className = 'sort-indicator';
+                indicator.textContent = '↕️';
+                th.appendChild(indicator);
+                
+                headerRow.appendChild(th);
+            });
+            tableHead.appendChild(headerRow);
+
+            // Create body rows
+            data.forEach((item, index) => {
+                const row = document.createElement('tr');
+                keys.forEach(key => {
+                    const td = document.createElement('td');
+                    let value = item[key];
+                    
+                    // Handle different data types
+                    if (value === null || value === undefined) {
+                        td.textContent = '-';
+                        td.style.color = '#999';
+                    } else if (typeof value === 'number') {
+                        // Format numbers nicely
+                        td.textContent = value.toLocaleString();
+                    } else if (typeof value === 'object') {
+                        td.textContent = JSON.stringify(value);
+                    } else {
+                        td.textContent = String(value);
+                    }
+                    
+                    row.appendChild(td);
+                });
+                tableBody.appendChild(row);
+            });
+
+            // Update sort indicators
+            updateSortIndicators();
+        }
+
+        function showEmptyTable() {
+            const tableBody = document.getElementById('tableBody');
+            tableBody.innerHTML = '<tr><td colspan="100%" style="text-align: center; padding: 30px; color: #666;">No records match your filters</td></tr>';
+        }
+
+        function setupColumnFilter(data) {
+            const columnFilter = document.getElementById('columnFilter');
+            columnFilter.innerHTML = '<option value="">All Columns</option>';
+            
+            if (data.length === 0) return;
+
+            // Get all unique keys
+            const allKeys = new Set();
+            data.forEach(item => {
+                if (typeof item === 'object' && item !== null) {
+                    Object.keys(item).forEach(key => allKeys.add(key));
+                }
+            });
+
+            // Add options for each column
+            Array.from(allKeys).sort().forEach(key => {
+                const option = document.createElement('option');
+                option.value = key;
+                option.textContent = key.replace(/_/g, ' ').toUpperCase();
+                columnFilter.appendChild(option);
+            });
+        }
+
+        function sortTable(column) {
+            if (currentSort.column === column) {
+                // Toggle direction if same column
+                currentSort.direction = currentSort.direction === 'asc' ? 'desc' : 'asc';
+            } else {
+                // New column, start with ascending
+                currentSort.column = column;
+                currentSort.direction = 'asc';
+            }
+
+            // Sort the filtered data
+            filteredData.sort((a, b) => {
+                let aVal = a[column];
+                let bVal = b[column];
+
+                // Handle null/undefined values
+                if (aVal == null && bVal == null) return 0;
+                if (aVal == null) return 1;
+                if (bVal == null) return -1;
+
+                // Convert to string for comparison if needed
+                if (typeof aVal === 'string') aVal = aVal.toLowerCase();
+                if (typeof bVal === 'string') bVal = bVal.toLowerCase();
+
+                let comparison = 0;
+                if (aVal > bVal) comparison = 1;
+                else if (aVal < bVal) comparison = -1;
+
+                return currentSort.direction === 'asc' ? comparison : -comparison;
+            });
+
+            // Recreate table with sorted data
+            createTable(filteredData);
+            updateTableStats();
+        }
+
+        function updateSortIndicators() {
+            // Reset all indicators
+            document.querySelectorAll('.sort-indicator').forEach(indicator => {
+                indicator.textContent = '↕️';
+                indicator.classList.remove('active');
+            });
+
+            // Update active indicator
+            if (currentSort.column) {
+                const activeHeader = document.querySelector(`[data-column="${currentSort.column}"] .sort-indicator`);
+                if (activeHeader) {
+                    activeHeader.classList.add('active');
+                    activeHeader.textContent = currentSort.direction === 'asc' ? '↑' : '↓';
+                }
+            }
+        }
+
+        function applyFilters() {
+            const searchInput = document.getElementById('searchInput').value.toLowerCase();
+            const columnFilter = document.getElementById('columnFilter').value;
+
+            // Reset to original data
+            filteredData = originalData.filter(item => {
+                // Apply search filter
+                let matchesSearch = true;
+                if (searchInput) {
+                    if (columnFilter) {
+                        // Search in specific column
+                        const value = item[columnFilter];
+                        matchesSearch = value != null && String(value).toLowerCase().includes(searchInput);
+                    } else {
+                        // Search in all columns
+                        matchesSearch = Object.values(item).some(value => 
+                            value != null && String(value).toLowerCase().includes(searchInput)
+                        );
+                    }
+                }
+
+                return matchesSearch;
+            });
+
+            // Reapply current sort if any
+            if (currentSort.column) {
+                sortTable(currentSort.column);
+            } else {
+                createTable(filteredData);
+            }
+
+            updateTableStats();
+        }
+
+        function clearFilters() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('columnFilter').value = '';
+            currentSort = { column: null, direction: 'asc' };
+            
+            filteredData = [...originalData];
+            createTable(filteredData);
+            updateTableStats();
+        }
+
+        function updateTableStats() {
+            const filteredCountElement = document.getElementById('filteredCount');
+            const sortInfoElement = document.getElementById('sortInfo');
+            
+            if (filteredCountElement) {
+                filteredCountElement.textContent = `${filteredData.length} records shown`;
+            }
+            
+            if (sortInfoElement) {
+                if (currentSort.column) {
+                    const direction = currentSort.direction === 'asc' ? 'ascending' : 'descending';
+                    sortInfoElement.textContent = `Sorted by ${currentSort.column.replace(/_/g, ' ')} (${direction})`;
+                } else {
+                    sortInfoElement.textContent = 'Click column headers to sort';
+                }
+            }
+        }
+
+        // Enhanced image export functionality with full table capture
+        async function saveTableAsImage() {
+            if (!currentDataKey || filteredData.length === 0) {
+                alert('No data to export!');
+                return;
+            }
+
+            const saveBtn = document.getElementById('saveImageBtn');
+            const exportOverlay = document.getElementById('exportOverlay');
+            const originalText = saveBtn.innerHTML;
+            
+            try {
+                // Show loading overlay
+                exportOverlay.classList.add('show');
+                saveBtn.disabled = true;
+                saveBtn.innerHTML = '⏳ Processing...';
+
+                // Check if html2canvas is available
+                if (typeof html2canvas === 'undefined') {
+                    console.warn('html2canvas not loaded, trying alternative method...');
+                    await saveTableAsImageAlternative();
+                    return;
+                }
+
+                // Create export table with optimized layout
+                await createOptimizedExportTable();
+                
+                const exportContainer = document.getElementById('exportContainer');
+                
+                // Make container visible for measurement
+                exportContainer.classList.add('capturing');
+                
+                // Wait for layout to settle
+                await new Promise(resolve => setTimeout(resolve, 300));
+                
+                // Measure the actual content size
+                const table = exportContainer.querySelector('table');
+                const header = exportContainer.querySelector('.export-header');
+                const stats = exportContainer.querySelector('.export-stats');
+                
+                // Calculate optimal dimensions
+                const tableRect = table.getBoundingClientRect();
+                const headerRect = header.getBoundingClientRect();
+                const statsRect = stats.getBoundingClientRect();
+                
+                const padding = 60; // 30px padding on each side
+                const totalWidth = Math.max(tableRect.width + padding, 800);
+                const totalHeight = headerRect.height + statsRect.height + tableRect.height + padding + 40; // extra spacing
+                
+                console.log('Export dimensions:', totalWidth, 'x', totalHeight);
+                console.log('Table size:', tableRect.width, 'x', tableRect.height);
+                console.log('Rows:', filteredData.length);
+
+                // Set container size explicitly
+                exportContainer.style.width = totalWidth + 'px';
+                exportContainer.style.height = totalHeight + 'px';
+                
+                // Wait for size adjustment
+                await new Promise(resolve => setTimeout(resolve, 200));
+
+                // Generate image with optimized settings
+                const canvas = await html2canvas(exportContainer, {
+                    scale: 1.5, // Good balance between quality and performance
+                    backgroundColor: '#ffffff',
+                    useCORS: true,
+                    allowTaint: false,
+                    logging: false,
+                    width: totalWidth,
+                    height: totalHeight,
+                    scrollX: 0,
+                    scrollY: 0,
+                    windowWidth: totalWidth + 200,
+                    windowHeight: totalHeight + 200,
+                    onclone: function(clonedDoc) {
+                        // Ensure styles are applied in the cloned document
+                        const clonedContainer = clonedDoc.getElementById('exportContainer');
+                        if (clonedContainer) {
+                            clonedContainer.style.position = 'static';
+                            clonedContainer.style.visibility = 'visible';
+                            clonedContainer.style.width = totalWidth + 'px';
+                            clonedContainer.style.height = totalHeight + 'px';
+                        }
+                    }
+                });
+
+                // Hide container
+                exportContainer.classList.remove('capturing');
+                exportContainer.style.width = '';
+                exportContainer.style.height = '';
+
+                console.log('Canvas size:', canvas.width, 'x', canvas.height);
+
+                // Download the image
+                canvas.toBlob(function(blob) {
+                    if (blob) {
+                        const url = URL.createObjectURL(blob);
+                        const link = document.createElement('a');
+                        link.download = `${currentDataKey}_data_export_${new Date().toISOString().split('T')[0]}.png`;
+                        link.href = url;
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                        URL.revokeObjectURL(url);
+                        
+                        console.log('Image exported successfully!');
+                        
+                        // Show success message
+                        const tempMsg = document.createElement('div');
+                        tempMsg.style.cssText = `
+                            position: fixed;
+                            top: 20px;
+                            right: 20px;
+                            background: #27ae60;
+                            color: white;
+                            padding: 15px 20px;
+                            border-radius: 10px;
+                            z-index: 10001;
+                            font-size: 14px;
+                            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+                        `;
+                        tempMsg.textContent = '✅ Image exported successfully!';
+                        document.body.appendChild(tempMsg);
+                        setTimeout(() => {
+                            document.body.removeChild(tempMsg);
+                        }, 3000);
+                        
+                    } else {
+                        throw new Error('Failed to create image blob');
+                    }
+                }, 'image/png', 0.95);
+
+            } catch (error) {
+                console.error('Error generating image:', error);
+                
+                // Show error message
+                const tempMsg = document.createElement('div');
+                tempMsg.style.cssText = `
+                    position: fixed;
+                    top: 20px;
+                    right: 20px;
+                    background: #e74c3c;
+                    color: white;
+                    padding: 15px 20px;
+                    border-radius: 10px;
+                    z-index: 10001;
+                    font-size: 14px;
+                    box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+                `;
+                tempMsg.textContent = '❌ Image export failed. Try CSV export instead.';
+                document.body.appendChild(tempMsg);
+                setTimeout(() => {
+                    document.body.removeChild(tempMsg);
+                }, 5000);
+                
+                try {
+                    // Fallback to alternative method
+                    await saveTableAsImageAlternative();
+                } catch (altError) {
+                    console.error('Alternative method failed:', altError);
+                }
+            } finally {
+                // Re-enable button and hide overlay
+                exportOverlay.classList.remove('show');
+                saveBtn.disabled = false;
+                saveBtn.innerHTML = originalText;
+                
+                // Ensure container is hidden
+                const exportContainer = document.getElementById('exportContainer');
+                exportContainer.classList.remove('capturing');
+                exportContainer.style.width = '';
+                exportContainer.style.height = '';
+            }
+        }
+
+        // Create optimized export table for better image capture
+        async function createOptimizedExportTable() {
+            const exportHeader = document.getElementById('exportHeader');
+            const exportStats = document.getElementById('exportStats');
+            const exportTable = document.getElementById('exportTable');
+
+            // Set header
+            exportHeader.textContent = `${currentDataKey.replace(/_/g, ' ').toUpperCase()} - Data Export`;
+            
+            // Set stats
+            const now = new Date();
+            exportStats.innerHTML = `
+                Generated: ${now.toLocaleDateString()} ${now.toLocaleTimeString()}<br>
+                Records: ${filteredData.length} ${filteredData.length !== originalData.length ? `(filtered from ${originalData.length})` : ''}
+                ${currentSort.column ? `<br>Sorted by: ${currentSort.column.replace(/_/g, ' ')} (${currentSort.direction})` : ''}
+            `;
+
+            // Clear existing table
+            exportTable.innerHTML = '';
+
+            if (filteredData.length === 0) {
+                exportTable.innerHTML = '<tr><td style="text-align: center; padding: 20px;">No data to export</td></tr>';
+                return;
+            }
+
+            // Get all unique keys
+            const allKeys = new Set();
+            filteredData.forEach(item => {
+                if (typeof item === 'object' && item !== null) {
+                    Object.keys(item).forEach(key => allKeys.add(key));
+                }
+            });
+
+            const keys = Array.from(allKeys);
+
+            // Create header
+            const headerRow = document.createElement('tr');
+            keys.forEach(key => {
+                const th = document.createElement('th');
+                th.textContent = key.replace(/_/g, ' ').toUpperCase();
+                headerRow.appendChild(th);
+            });
+            exportTable.appendChild(headerRow);
+
+            // Create body rows with chunking for better performance
+            const chunkSize = 50;
+            for (let i = 0; i < filteredData.length; i += chunkSize) {
+                const chunk = filteredData.slice(i, i + chunkSize);
+                
+                chunk.forEach(item => {
+                    const row = document.createElement('tr');
+                    keys.forEach(key => {
+                        const td = document.createElement('td');
+                        let value = item[key];
+                        
+                        // Handle different data types
+                        if (value === null || value === undefined) {
+                            td.textContent = '-';
+                        } else if (typeof value === 'number') {
+                            td.textContent = value.toLocaleString();
+                        } else if (typeof value === 'object') {
+                            td.textContent = JSON.stringify(value);
+                        } else {
+                            td.textContent = String(value);
+                        }
+                        
+                        row.appendChild(td);
+                    });
+                    exportTable.appendChild(row);
+                });
+                
+                // Allow browser to update DOM
+                if (i + chunkSize < filteredData.length) {
+                    await new Promise(resolve => setTimeout(resolve, 10));
+                }
+            }
+        }
+
+        // Alternative method using print dialog
+        async function saveTableAsImageAlternative() {
+            if (!filteredData.length) return;
+
+            // Create a new window with printable content
+            const printWindow = window.open('', '_blank', 'width=1200,height=800');
+            if (!printWindow) {
+                alert('Please allow popups and try again, or use CSV export instead.');
+                return;
+            }
+
+            const printContent = createPrintableHTML();
+            
+            printWindow.document.write(`
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <title>${currentDataKey} - Data Export</title>
+                    <style>
+                        body { 
+                            font-family: Arial, sans-serif; 
+                            margin: 20px; 
+                            position: relative;
+                            background: white;
+                            font-size: 11px;
+                        }
+                        body::before { 
+                            content: '@CineNationBO'; 
+                            position: fixed; 
+                            top: 50%; 
+                            left: 50%; 
+                            transform: translate(-50%, -50%) rotate(-45deg); 
+                            font-size: 48px; 
+                            color: rgba(0, 0, 0, 0.03); 
+                            font-weight: bold; 
+                            pointer-events: none; 
+                            z-index: -1;
+                            white-space: nowrap;
+                        }
+                        table { 
+                            width: 100%; 
+                            border-collapse: collapse; 
+                            margin-top: 20px; 
+                            position: relative; 
+                            z-index: 1; 
+                            background: white;
+                            page-break-inside: auto;
+                        }
+                        tr { 
+                            page-break-inside: avoid; 
+                            page-break-after: auto; 
+                        }
+                        th, td { 
+                            border: 1px solid #ccc; 
+                            padding: 4px 6px; 
+                            text-align: left; 
+                            background: white;
+                            font-size: 10px;
+                            word-wrap: break-word;
+                            max-width: 150px;
+                        }
+                        th { 
+                            background-color: #f0f0f0; 
+                            font-weight: bold; 
+                            page-break-after: avoid;
+                        }
+                        .header { 
+                            text-align: center; 
+                            margin-bottom: 20px; 
+                            position: relative; 
+                            z-index: 1; 
+                            page-break-after: avoid;
+                        }
+                        .stats { 
+                            text-align: center; 
+                            color: #666; 
+                            font-size: 11px; 
+                            margin-bottom: 15px; 
+                            position: relative; 
+                            z-index: 1; 
+                            page-break-after: avoid;
+                        }
+                        .no-print { 
+                            margin-bottom: 20px; 
+                            page-break-after: avoid;
+                        }
+                        @media print { 
+                            .no-print { display: none; }
+                            body { margin: 0; font-size: 10px; }
+                            table { font-size: 9px; }
+                            th, td { padding: 3px 4px; font-size: 9px; }
+                        }
+                        @page {
+                            margin: 0.5in;
+                            size: landscape;
+                        }
+                    </style>
+                </head>
+                <body>
+                    <div class="no-print">
+                        <button onclick="window.print()" style="padding: 10px 20px; margin-right: 10px; background: #4CAF50; color: white; border: none; border-radius: 5px; cursor: pointer;">🖨️ Print / Save as PDF</button>
+                        <button onclick="window.close()" style="padding: 10px 20px; background: #f44336; color: white; border: none; border-radius: 5px; cursor: pointer;">❌ Close</button>
+                        <p style="margin-top: 10px; font-size: 12px; color: #666;"><em>Use Ctrl+P or Cmd+P to print, then choose "Save as PDF" to save as image</em></p>
+                        <p style="margin-top: 5px; font-size: 12px; color: #666;"><em>For landscape orientation: Go to Print → More settings → Layout → Landscape</em></p>
+                    </div>
+                    ${printContent}
+                </body>
+                </html>
+            `);
+            
+            printWindow.document.close();
+            printWindow.focus();
+        }
+
+        // Create printable HTML content
+        function createPrintableHTML() {
+            const now = new Date();
+            let html = `
+                <div class="header">
+                    <h1>${currentDataKey.replace(/_/g, ' ').toUpperCase()} - Data Export</h1>
+                </div>
+                <div class="stats">
+                    Generated: ${now.toLocaleDateString()} ${now.toLocaleTimeString()}<br>
+                    Records: ${filteredData.length} ${filteredData.length !== originalData.length ? `(filtered from ${originalData.length})` : ''}
+                    ${currentSort.column ? `<br>Sorted by: ${currentSort.column.replace(/_/g, ' ')} (${currentSort.direction})` : ''}
+                </div>
+                <table>
+            `;
+
+            if (filteredData.length === 0) {
+                html += '<tr><td>No data to export</td></tr>';
+            } else {
+                // Get all unique keys
+                const allKeys = new Set();
+                filteredData.forEach(item => {
+                    if (typeof item === 'object' && item !== null) {
+                        Object.keys(item).forEach(key => allKeys.add(key));
+                    }
+                });
+
+                const keys = Array.from(allKeys);
+
+                // Create header
+                html += '<tr>';
+                keys.forEach(key => {
+                    html += `<th>${key.replace(/_/g, ' ').toUpperCase()}</th>`;
+                });
+                html += '</tr>';
+
+                // Create body rows
+                filteredData.forEach(item => {
+                    html += '<tr>';
+                    keys.forEach(key => {
+                        let value = item[key];
+                        
+                        if (value === null || value === undefined) {
+                            value = '-';
+                        } else if (typeof value === 'number') {
+                            value = value.toLocaleString();
+                        } else if (typeof value === 'object') {
+                            value = JSON.stringify(value);
+                        } else {
+                            value = String(value);
+                        }
+                        
+                        html += `<td>${value}</td>`;
+                    });
+                    html += '</tr>';
+                });
+            }
+
+            html += '</table>';
+            return html;
+        }
+
+        // CSV export functionality
+        function downloadTableAsCSV() {
+            if (!filteredData.length) {
+                alert('No data to export!');
+                return;
+            }
+
+            // Get all unique keys
+            const allKeys = new Set();
+            filteredData.forEach(item => {
+                if (typeof item === 'object' && item !== null) {
+                    Object.keys(item).forEach(key => allKeys.add(key));
+                }
+            });
+
+            const keys = Array.from(allKeys);
+            
+            // Create CSV content
+            let csvContent = '';
+            
+            // Add header
+            csvContent += keys.map(key => `"${key.replace(/_/g, ' ').toUpperCase()}"`).join(',') + '\n';
+            
+            // Add data rows
+            filteredData.forEach(item => {
+                const row = keys.map(key => {
+                    let value = item[key];
+                    if (value === null || value === undefined) {
+                        return '""';
+                    }
+                    if (typeof value === 'object') {
+                        value = JSON.stringify(value);
+                    }
+                    return `"${String(value).replace(/"/g, '""')}"`;
+                });
+                csvContent += row.join(',') + '\n';
+            });
+
+            // Download CSV
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            link.setAttribute('href', url);
+            link.setAttribute('download', `${currentDataKey}_data_export_${new Date().toISOString().split('T')[0]}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            
+            // Show success message
+            const tempMsg = document.createElement('div');
+            tempMsg.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: #3498db;
+                color: white;
+                padding: 15px 20px;
+                border-radius: 10px;
+                z-index: 10001;
+                font-size: 14px;
+                box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            `;
+            tempMsg.textContent = '✅ CSV exported successfully!';
+            document.body.appendChild(tempMsg);
+            setTimeout(() => {
+                document.body.removeChild(tempMsg);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
